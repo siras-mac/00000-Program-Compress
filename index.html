@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pro Video Compressor (Course Spec)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="bg-gray-900 text-white min-h-screen p-8 font-sans">
+    <div class="max-w-4xl mx-auto">
+      <div class="flex justify-between items-center mb-8">
+        <div>
+          <h1 class="text-3xl font-bold mb-2 text-blue-400">
+            ⚡ Pro Video Compressor
+          </h1>
+          <p class="text-gray-400">
+            ระบบคิวสูงสุด 5 ไฟล์ พร้อมปรับแต่งสำหรับคอร์สออนไลน์
+          </p>
+        </div>
+        <button
+          onclick="loadFiles()"
+          class="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm transition"
+        >
+          🔄 รีเฟรชโฟลเดอร์
+        </button>
+      </div>
+
+      <div class="bg-gray-800 p-6 rounded-xl shadow-lg mb-8">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          <div>
+            <label class="block text-sm font-medium mb-2 text-gray-300"
+              >ตัวเข้ารหัสวิดีโอ (Video Codec)</label
+            >
+            <select
+              id="opt-codec"
+              class="bg-gray-700 border border-gray-600 text-white text-sm rounded-lg w-full p-2.5"
+            >
+              <option value="libx264" selected>
+                libx264 (H.264 - มาตรฐาน เปิดได้ทุกเครื่อง 100%)
+              </option>
+              <option value="libx265">
+                libx265 (H.265 - ไฟล์เล็กจิ๋ว เหมาะสำหรับ Bunny/อุปกรณ์รุ่นใหม่)
+              </option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-2 text-gray-300"
+              >ความละเอียด (Resolution)</label
+            >
+            <select
+              id="resolution"
+              class="bg-gray-700 border border-gray-600 text-white text-sm rounded-lg w-full p-2.5"
+            >
+              <option value="?x1080" selected>
+                1080p (FHD - แนะนำสำหรับคอร์สเขียนโค้ด/ตาราง)
+              </option>
+              <option value="?x720">720p (HD - แนะนำทั่วไป)</option>
+              <option value="?x480">480p (SD)</option>
+              <option value="?x360">360p</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-2 text-gray-300"
+              >คุณภาพ CRF (ค่าแนะนำสำหรับคอร์ส: 20-23)</label
+            >
+            <input
+              type="number"
+              id="opt-crf"
+              value="22"
+              min="0"
+              max="51"
+              class="bg-gray-700 border border-gray-600 text-white text-sm rounded-lg w-full p-2.5"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-2 text-gray-300"
+              >ความเร็วเข้ารหัส (Preset - ยิ่งช้าไฟล์ยิ่งเล็กชัด)</label
+            >
+            <select
+              id="opt-preset"
+              class="bg-gray-700 border border-gray-600 text-white text-sm rounded-lg w-full p-2.5"
+            >
+              <option value="ultrafast">Ultrafast</option>
+              <option value="superfast">Superfast</option>
+              <option value="veryfast">Veryfast</option>
+              <option value="fast" selected>Fast</option>
+              <option value="medium">Medium</option>
+              <option value="slow" >
+                Slow (แนะนำสำหรับเครื่อง i9)
+              </option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-2 text-gray-300"
+              >คุณภาพเสียง (Audio Bitrate - เสียงพูด 96k เหลือๆ)</label
+            >
+            <select
+              id="opt-audio"
+              class="bg-gray-700 border border-gray-600 text-white text-sm rounded-lg w-full p-2.5"
+            >
+              <option value="96k" selected>96 kbps</option>
+              <option value="128k">128 kbps</option>
+              <option value="192k">192 kbps</option>
+              <option value="256k">256 kbps</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="mb-3 flex items-center">
+          <input
+            id="opt-faststart"
+            type="checkbox"
+            checked
+            class="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500"
+          />
+          <label
+            for="opt-faststart"
+            class="ml-2 text-sm font-medium text-gray-300"
+            >เปิดใช้งาน
+            <code class="bg-gray-700 px-1 rounded">-movflags +faststart</code>
+            (กดคลิกแล้วเล่นวิดีโอได้ทันทีไม่ต้องรอโหลดครบไฟล์)</label
+          >
+        </div>
+
+        <div class="mb-6 flex items-center">
+          <input
+            id="opt-convert-mp4"
+            type="checkbox"
+            checked
+            class="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500"
+          />
+          <label
+            for="opt-convert-mp4"
+            class="ml-2 text-sm font-medium text-gray-300"
+            >แปลงไฟล์ที่ไม่ใช่ .mp4 เป็น .mp4</label
+          >
+        </div>
+
+        <div class="mb-6">
+          <label class="block text-sm font-medium mb-2 text-gray-300"
+            >จำนวนคิวพร้อมกัน</label>
+          <div class="flex items-center justify-between gap-4 mb-2">
+            <span class="text-xs text-gray-400">1</span>
+            <span id="maxConcurrentValue" class="text-sm font-semibold text-white">5</span>
+            <span id="maxConcurrentLabel" class="text-xs text-gray-400">16</span>
+          </div>
+          <input
+            type="range"
+            id="opt-max-concurrent"
+            value="5"
+            min="1"
+            max="16"
+            step="1"
+            class="w-full accent-blue-500"
+          />
+          <p id="concurrencyHint" class="mt-2 text-xs text-gray-400">
+            แนะนำจาก CPU: core/2
+          </p>
+        </div>
+
+        <button
+          id="startBtn"
+          onclick="startQueue()"
+          class="w-full text-white bg-blue-600 hover:bg-blue-700 font-bold rounded-lg text-lg px-5 py-3 transition opacity-50 cursor-not-allowed"
+          disabled
+        >
+          🚀 เริ่มบีบอัดวิดีโอด้วยระบบคิว
+        </button>
+      </div>
+
+      <div class="mb-4 text-gray-400 text-sm font-medium" id="fileCount">
+        พบ 0 ไฟล์
+      </div>
+
+      <div id="fileList" class="space-y-4"></div>
+    </div>
+
+    <script>
+      let currentFiles = [];
+      let processingQueue = [];
+
+      function getRecommendedConcurrency() {
+        const cores = navigator.hardwareConcurrency || 4;
+        return Math.max(1, Math.floor(cores / 4));
+      }
+
+      function getMaxConcurrency() {
+        const cores = navigator.hardwareConcurrency || 4;
+        return Math.max(1, Math.floor(cores / 2));
+      }
+
+      function setMaxConcurrentValue(value) {
+        const inputEl = document.getElementById("opt-max-concurrent");
+        const displayEl = document.getElementById("maxConcurrentValue");
+        if (inputEl) {
+          inputEl.value = String(value);
+        }
+        if (displayEl) {
+          displayEl.textContent = String(value);
+        }
+      }
+
+      function updateConcurrencyHint() {
+        const hintEl = document.getElementById("concurrencyHint");
+        const recommended = getRecommendedConcurrency();
+        setMaxConcurrentValue(recommended);
+        const maxValue = getMaxConcurrency();
+        const coreCount = navigator.hardwareConcurrency || "ไม่ทราบ";
+        const hintText = `ค่าเริ่มต้น ${recommended} คิว (max ${maxValue}) จาก ${coreCount} core`;
+        if (hintEl) {
+          hintEl.textContent = hintText;
+        }
+      }
+
+      function bindConcurrencySlider() {
+        const inputEl = document.getElementById("opt-max-concurrent");
+        if (!inputEl) return;
+        inputEl.addEventListener("input", () => {
+          setMaxConcurrentValue(inputEl.value);
+        });
+      }
+
+      function updateSliderMax() {
+        const inputEl = document.getElementById("opt-max-concurrent");
+        const labelEl = document.getElementById("maxConcurrentLabel");
+        if (!inputEl) return;
+        const maxValue = getMaxConcurrency();
+        inputEl.max = String(maxValue);
+        if (labelEl) {
+          labelEl.textContent = String(maxValue);
+        }
+      }
+
+      window.addEventListener("DOMContentLoaded", () => {
+        updateSliderMax();
+        updateConcurrencyHint();
+        bindConcurrencySlider();
+        loadFiles();
+      });
+
+      async function loadFiles() {
+        const listEl = document.getElementById("fileList");
+        const countEl = document.getElementById("fileCount");
+        const btn = document.getElementById("startBtn");
+
+        listEl.innerHTML =
+          '<p class="text-center text-gray-500">กำลังสแกนโฟลเดอร์...</p>';
+
+        try {
+          const res = await fetch("/api/files");
+          const data = await res.json();
+          currentFiles = data.files;
+
+          countEl.textContent = `พบ ${currentFiles.length} ไฟล์ในโฟลเดอร์ input_vdo`;
+          listEl.innerHTML = "";
+
+          if (currentFiles.length > 0) {
+            btn.disabled = false;
+            btn.classList.remove("opacity-50", "cursor-not-allowed");
+
+            currentFiles.forEach((file, index) => {
+              const html = `
+                            <div class="bg-gray-800 p-4 rounded-lg shadow border border-gray-700">
+                                <div class="flex justify-between mb-2">
+                                    <span class="text-sm font-medium truncate w-3/4">${file}</span>
+                                    <span id="status-file-${index}" class="text-sm font-bold text-gray-400">รอเข้าคิว</span>
+                                </div>
+                                <div class="w-full bg-gray-700 rounded-full h-3 overflow-hidden">
+                                    <div id="progress-file-${index}" class="bg-blue-500 h-3 transition-all duration-300 w-0"></div>
+                                </div>
+                            </div>
+                        `;
+              listEl.insertAdjacentHTML("beforeend", html);
+            });
+          } else {
+            btn.disabled = true;
+            btn.classList.add("opacity-50", "cursor-not-allowed");
+            listEl.innerHTML =
+              '<div class="text-center p-8 border-2 border-dashed border-gray-700 rounded-lg text-gray-500">กรุณานำไฟล์วิดีโอไปใส่ในโฟลเดอร์ input_vdo</div>';
+          }
+        } catch (err) {
+          listEl.innerHTML =
+            '<p class="text-center text-red-500">เกิดข้อผิดพลาดในการโหลดไฟล์</p>';
+        }
+      }
+
+      function getBatchTimestamp() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, "0");
+        const d = String(now.getDate()).padStart(2, "0");
+        const H = String(now.getHours()).padStart(2, "0");
+        const M = String(now.getMinutes()).padStart(2, "0");
+        const S = String(now.getSeconds()).padStart(2, "0");
+        return `${y}-${m}-${d}_${H}-${M}-${S}`;
+      }
+
+      async function startQueue() {
+        const btn = document.getElementById("startBtn");
+        btn.disabled = true;
+        btn.classList.add("opacity-50", "cursor-not-allowed");
+        btn.textContent = "⏳ ระบบกำลังประมวลผลตามคิว...";
+
+        const batchId = getBatchTimestamp();
+        const resolution = document.getElementById("resolution").value;
+        const options = {
+          codec: document.getElementById("opt-codec").value,
+          crf: document.getElementById("opt-crf").value,
+          preset: document.getElementById("opt-preset").value,
+          audioBitrate: document.getElementById("opt-audio").value,
+          faststart: document.getElementById("opt-faststart").checked,
+          convertToMp4: document.getElementById("opt-convert-mp4").checked,
+        };
+
+        processingQueue = [...currentFiles];
+        const maxConcurrentInput = Number(document.getElementById("opt-max-concurrent").value) || getRecommendedConcurrency();
+        const maxConcurrent = Math.max(1, maxConcurrentInput);
+
+        const workers = [];
+        for (let i = 0; i < maxConcurrent; i++) {
+          workers.push(processNextInQueue(resolution, batchId, options));
+        }
+
+        await Promise.all(workers);
+
+        btn.textContent = "🎉 บีบอัดเสร็จสมบูรณ์ทั้งหมด!";
+        btn.classList.replace("bg-blue-600", "bg-green-600");
+      }
+
+      async function processNextInQueue(resolution, batchId, options) {
+        while (processingQueue.length > 0) {
+          const filename = processingQueue.shift();
+          const originalIndex = currentFiles.indexOf(filename);
+          await processFile(
+            filename,
+            `file-${originalIndex}`,
+            resolution,
+            batchId,
+            options,
+          );
+        }
+      }
+
+      function processFile(filename, safeId, resolution, batchId, options) {
+        return new Promise(async (resolve) => {
+          const statusText = document.getElementById(`status-${safeId}`);
+          const progressBar = document.getElementById(`progress-${safeId}`);
+
+          statusText.textContent = "กำลังบีบอัด...";
+          statusText.className = "text-sm font-bold text-yellow-400";
+          progressBar.classList.add("animate-pulse");
+
+          const eventSource = new EventSource(
+            `/api/events/${encodeURIComponent(filename)}`,
+          );
+
+          eventSource.onmessage = (event) => {
+            const data = event.data;
+            if (data === "DONE") {
+              statusText.textContent = "เสร็จสมบูรณ์ 🎉";
+              statusText.className = "text-sm font-bold text-green-400";
+              progressBar.style.width = "100%";
+              progressBar.classList.replace("bg-blue-500", "bg-green-500");
+              progressBar.classList.remove("animate-pulse");
+              eventSource.close();
+              resolve();
+            } else if (data === "ERROR") {
+              statusText.textContent = "เกิดข้อผิดพลาด ❌";
+              statusText.className = "text-sm font-bold text-red-400";
+              progressBar.classList.replace("bg-blue-500", "bg-red-500");
+              progressBar.classList.remove("animate-pulse");
+              eventSource.close();
+              resolve();
+            } else {
+              statusText.textContent = `${data}%`;
+              progressBar.style.width = `${data}%`;
+            }
+          };
+
+          try {
+            await fetch("/api/compress", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ filename, resolution, batchId, options }),
+            });
+          } catch (err) {
+            statusText.textContent = "ตัดการเชื่อมต่อ";
+            eventSource.close();
+            resolve();
+          }
+        });
+      }
+    </script>
+  </body>
+</html>
