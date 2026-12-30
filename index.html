@@ -122,20 +122,6 @@
           >
         </div>
 
-        <div class="mb-6 flex items-center">
-          <input
-            id="opt-convert-mp4"
-            type="checkbox"
-            checked
-            class="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500"
-          />
-          <label
-            for="opt-convert-mp4"
-            class="ml-2 text-sm font-medium text-gray-300"
-            >แปลงไฟล์ที่ไม่ใช่ .mp4 เป็น .mp4</label
-          >
-        </div>
-
         <div class="mb-6">
           <label class="block text-sm font-medium mb-2 text-gray-300"
             >จำนวนคิวพร้อมกัน</label>
@@ -158,14 +144,24 @@
           </p>
         </div>
 
-        <button
-          id="startBtn"
-          onclick="startQueue()"
-          class="w-full text-white bg-blue-600 hover:bg-blue-700 font-bold rounded-lg text-lg px-5 py-3 transition opacity-50 cursor-not-allowed"
-          disabled
-        >
-          🚀 เริ่มบีบอัดวิดีโอด้วยระบบคิว
-        </button>
+        <div class="flex flex-col gap-3">
+          <button
+            id="startBtn"
+            onclick="startQueue()"
+            class="w-full text-white bg-blue-600 hover:bg-blue-700 font-bold rounded-lg text-lg px-5 py-3 transition opacity-50 cursor-not-allowed"
+            disabled
+          >
+            🚀 เริ่มบีบอัดวิดีโอด้วยระบบคิว
+          </button>
+          <button
+            id="openOutputBtn"
+            onclick="openOutputFolder()"
+            class="w-full text-white bg-gray-600 hover:bg-gray-500 font-bold rounded-lg text-lg px-5 py-3 transition hidden"
+            type="button"
+          >
+            📁 เปิดโฟลเดอร์ผลลัพธ์
+          </button>
+        </div>
       </div>
 
       <div class="mb-4 text-gray-400 text-sm font-medium" id="fileCount">
@@ -243,11 +239,15 @@
         const countEl = document.getElementById("fileCount");
         const btn = document.getElementById("startBtn");
 
+        listEl.className = "space-y-4";
         listEl.innerHTML =
           '<p class="text-center text-gray-500">กำลังสแกนโฟลเดอร์...</p>';
 
         try {
           const res = await fetch("/api/files");
+          if (!res.ok) {
+            throw new Error("ไม่สามารถสแกนโฟลเดอร์ input_vdo ได้");
+          }
           const data = await res.json();
           currentFiles = data.files;
 
@@ -258,20 +258,68 @@
             btn.disabled = false;
             btn.classList.remove("opacity-50", "cursor-not-allowed");
 
-            currentFiles.forEach((file, index) => {
-              const html = `
-                            <div class="bg-gray-800 p-4 rounded-lg shadow border border-gray-700">
-                                <div class="flex justify-between mb-2">
-                                    <span class="text-sm font-medium truncate w-3/4">${file}</span>
-                                    <span id="status-file-${index}" class="text-sm font-bold text-gray-400">รอเข้าคิว</span>
-                                </div>
-                                <div class="w-full bg-gray-700 rounded-full h-3 overflow-hidden">
-                                    <div id="progress-file-${index}" class="bg-blue-500 h-3 transition-all duration-300 w-0"></div>
-                                </div>
-                            </div>
-                        `;
-              listEl.insertAdjacentHTML("beforeend", html);
+            const root = { folders: new Map(), files: [] };
+            currentFiles.forEach((path, index) => {
+              const parts = path.split("/");
+              let folder = root;
+              for (const name of parts.slice(0, -1)) {
+                if (!folder.folders.has(name)) {
+                  folder.folders.set(name, { folders: new Map(), files: [] });
+                }
+                folder = folder.folders.get(name);
+              }
+              folder.files.push({ name: parts[parts.length - 1], index });
             });
+
+            const renderTree = (node, list) => {
+              for (const [name, child] of node.folders) {
+                const item = document.createElement("li");
+                const details = document.createElement("details");
+                details.open = true;
+                const summary = document.createElement("summary");
+                summary.className = "cursor-pointer font-semibold text-blue-300";
+                summary.textContent = `📁 ${name}`;
+                const childList = document.createElement("ul");
+                childList.className = "mt-2 ml-3 pl-4 border-l border-gray-700 space-y-3";
+                renderTree(child, childList);
+                details.append(summary, childList);
+                item.append(details);
+                list.append(item);
+              }
+
+              for (const file of node.files) {
+                const item = document.createElement("li");
+                const card = document.createElement("div");
+                card.className = "bg-gray-800 p-4 rounded-lg shadow border border-gray-700";
+
+                const heading = document.createElement("div");
+                heading.className = "flex justify-between mb-2 gap-4";
+                const filename = document.createElement("span");
+                filename.className = "text-sm font-medium truncate";
+                filename.textContent = `🎞️ ${file.name}`;
+                const status = document.createElement("span");
+                status.id = `status-file-${file.index}`;
+                status.className = "text-sm font-bold text-gray-400 whitespace-nowrap";
+                status.textContent = "รอเข้าคิว";
+                heading.append(filename, status);
+
+                const progressTrack = document.createElement("div");
+                progressTrack.className = "w-full bg-gray-700 rounded-full h-3 overflow-hidden";
+                const progress = document.createElement("div");
+                progress.id = `progress-file-${file.index}`;
+                progress.className = "bg-blue-500 h-3 transition-all duration-300 w-0";
+                progressTrack.append(progress);
+
+                card.append(heading, progressTrack);
+                item.append(card);
+                list.append(item);
+              }
+            };
+
+            const treeList = document.createElement("ul");
+            treeList.className = "space-y-3";
+            renderTree(root, treeList);
+            listEl.append(treeList);
           } else {
             btn.disabled = true;
             btn.classList.add("opacity-50", "cursor-not-allowed");
@@ -279,8 +327,11 @@
               '<div class="text-center p-8 border-2 border-dashed border-gray-700 rounded-lg text-gray-500">กรุณานำไฟล์วิดีโอไปใส่ในโฟลเดอร์ input_vdo</div>';
           }
         } catch (err) {
-          listEl.innerHTML =
-            '<p class="text-center text-red-500">เกิดข้อผิดพลาดในการโหลดไฟล์</p>';
+          currentFiles = [];
+          btn.disabled = true;
+          btn.classList.add("opacity-50", "cursor-not-allowed");
+          listEl.textContent = err.message || "เกิดข้อผิดพลาดในการโหลดไฟล์";
+          listEl.className = "text-center text-red-500";
         }
       }
 
@@ -309,7 +360,6 @@
           preset: document.getElementById("opt-preset").value,
           audioBitrate: document.getElementById("opt-audio").value,
           faststart: document.getElementById("opt-faststart").checked,
-          convertToMp4: document.getElementById("opt-convert-mp4").checked,
         };
 
         processingQueue = [...currentFiles];
@@ -325,6 +375,30 @@
 
         btn.textContent = "🎉 บีบอัดเสร็จสมบูรณ์ทั้งหมด!";
         btn.classList.replace("bg-blue-600", "bg-green-600");
+        showOpenOutputButton(batchId);
+      }
+
+      function showOpenOutputButton(batchId) {
+        const button = document.getElementById("openOutputBtn");
+        if (!button) return;
+        button.classList.remove("hidden");
+        button.dataset.batchId = batchId;
+      }
+
+      async function openOutputFolder() {
+        const button = document.getElementById("openOutputBtn");
+        if (!button) return;
+
+        const batchId = button.dataset.batchId || "";
+        try {
+          const res = await fetch(`/api/open-folder?batchId=${encodeURIComponent(batchId)}`);
+          const data = await res.json();
+          if (!res.ok) {
+            alert(`ไม่สามารถเปิดโฟลเดอร์ได้: ${data.message || res.statusText}`);
+          }
+        } catch (err) {
+          alert(`เกิดข้อผิดพลาด: ${err.message}`);
+        }
       }
 
       async function processNextInQueue(resolution, batchId, options) {
@@ -346,47 +420,66 @@
           const statusText = document.getElementById(`status-${safeId}`);
           const progressBar = document.getElementById(`progress-${safeId}`);
 
-          statusText.textContent = "กำลังบีบอัด...";
-          statusText.className = "text-sm font-bold text-yellow-400";
-          progressBar.classList.add("animate-pulse");
+          if (!statusText || !progressBar) {
+            resolve();
+            return;
+          }
 
-          const eventSource = new EventSource(
-            `/api/events/${encodeURIComponent(filename)}`,
-          );
+          let finished = false;
+          let pollTimer = null;
 
-          eventSource.onmessage = (event) => {
-            const data = event.data;
-            if (data === "DONE") {
-              statusText.textContent = "เสร็จสมบูรณ์ 🎉";
-              statusText.className = "text-sm font-bold text-green-400";
-              progressBar.style.width = "100%";
-              progressBar.classList.replace("bg-blue-500", "bg-green-500");
-              progressBar.classList.remove("animate-pulse");
-              eventSource.close();
-              resolve();
-            } else if (data === "ERROR") {
-              statusText.textContent = "เกิดข้อผิดพลาด ❌";
-              statusText.className = "text-sm font-bold text-red-400";
-              progressBar.classList.replace("bg-blue-500", "bg-red-500");
-              progressBar.classList.remove("animate-pulse");
-              eventSource.close();
-              resolve();
-            } else {
-              statusText.textContent = `${data}%`;
-              progressBar.style.width = `${data}%`;
+          const finish = (text, className, widthPercent, barClass) => {
+            if (finished) return;
+            finished = true;
+            if (pollTimer) {
+              clearInterval(pollTimer);
             }
+
+            statusText.textContent = text;
+            statusText.className = `text-sm font-bold ${className}`;
+            progressBar.style.width = `${widthPercent}%`;
+            progressBar.classList.remove("animate-pulse", "bg-blue-500", "bg-green-500", "bg-red-500");
+            progressBar.classList.add(barClass);
+            resolve();
           };
 
+          statusText.textContent = "กำลังบีบอัด...";
+          statusText.className = "text-sm font-bold text-yellow-400";
+          progressBar.classList.add("animate-pulse", "bg-blue-500");
+
           try {
-            await fetch("/api/compress", {
+            const response = await fetch("/api/compress", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ filename, resolution, batchId, options }),
             });
+
+            const data = await response.json();
+            if (!response.ok || !data.jobId) {
+              finish("เกิดข้อผิดพลาด ❌", "text-red-400", 0, "bg-red-500");
+              return;
+            }
+
+            pollTimer = setInterval(async () => {
+              try {
+                const statusResponse = await fetch(`/api/status/${encodeURIComponent(data.jobId)}`);
+                const statusData = await statusResponse.json();
+
+                if (statusData.status === "completed") {
+                  finish("เสร็จสมบูรณ์ 🎉", "text-green-400", 100, "bg-green-500");
+                } else if (statusData.status === "failed") {
+                  finish("เกิดข้อผิดพลาด ❌", "text-red-400", 0, "bg-red-500");
+                } else if (typeof statusData.progress === "number") {
+                  const percent = Math.max(0, Math.min(100, Math.round(statusData.progress)));
+                  statusText.textContent = `${percent}%`;
+                  progressBar.style.width = `${percent}%`;
+                }
+              } catch {
+                // Retry on next tick to avoid breaking the queue.
+              }
+            }, 700);
           } catch (err) {
-            statusText.textContent = "ตัดการเชื่อมต่อ";
-            eventSource.close();
-            resolve();
+            finish("ตัดการเชื่อมต่อ", "text-red-400", 0, "bg-red-500");
           }
         });
       }
